@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Habitat Creator — Pixel Sim (Final)</title>
+<style>
+  :root{
+    --bg:#07101a;
+    --panel:#0f1724;
+    --accent:#66d9ff;
+    --accent-2:#ffb86b;
+    --ok:#25c26a;
+    --warn:#ff5c5c;
+    --cell-size:48px;
+    font-family: "Press Start 2P", "Courier New", monospace;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#02030b 0%, #071026 60%);color:#e6eef6;font-size:12px}
+  
+  /* ✅ LAYOUT VERTICAL EN TODAS LAS PANTALLAS */
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+    box-sizing: border-box;
+    min-height: 100vh;
+    align-items: center;
+  }
+
+  .panel-section {
+    background: var(--panel);
+    border: 3px solid rgba(255,255,255,0.03);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+    width: 100%;
+    max-width: 1200px;
+  }
+
+  h1{font-size:14px;margin:0;color:var(--accent)}
+  p.small{font-size:10px;color:#9fb3c8;margin:4px 0}
+  label{font-size:11px;color:#9fb3c8;display:block;margin-bottom:6px}
+  select,input[type="number"]{width:100%;padding:6px;background:#081424;border:2px solid rgba(255,255,255,0.03);color:#e6eef6;border-radius:6px}
+
+  /* Palette */
+  .palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;max-height:260px;overflow:auto;padding:4px}
+  .module-tile{display:flex;gap:8px;align-items:center;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+  .module-tile.selected{outline:3px solid var(--accent-2);box-shadow:0 4px 12px rgba(0,0,0,0.6) inset}
+  .module-sprite{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#0d2236;border-radius:6px;font-size:20px}
+  .module-meta{font-size:11px;line-height:1.1}
+  .module-meta b{color:var(--accent-2)}
+
+  /* Grid */
+  .canvas-wrap{background:linear-gradient(180deg,#061226,#071425);padding:16px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);width:100%}
+  .grid{display:grid;grid-template-columns:repeat(10,var(--cell-size));grid-auto-rows:var(--cell-size);gap:4px;margin:0 auto}
+  .cell{width:var(--cell-size);height:var(--cell-size);background:#081426;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:inset 0 -4px 8px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.02)}
+  .cell.empty{background:linear-gradient(180deg,#041324,#072033)}
+  .cell .sprite{width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;image-rendering:pixelated}
+  .cell.damaged{filter:grayscale(60%) contrast(0.8);box-shadow:0 0 8px rgba(255,80,0,0.6) inset}
+
+  /* Stats & progress */
+  .stat{display:flex;justify-content:space-between;align-items:center;padding:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border-radius:6px;font-size:12px}
+  .progress{height:12px;background:#071b2a;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,0.02)}
+  .progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#9befff);width:0%}
+  button{background:linear-gradient(180deg,#0ea5ff,#0284c7);color:#021219;padding:8px 10px;border-radius:6px;border:2px solid rgba(255,255,255,0.06);cursor:pointer;font-weight:700}
+  button.ghost{background:transparent;border:1px dashed rgba(255,255,255,0.05);color:#9fb3c8}
+
+  /* Overlay (simulation log) */
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);z-index:1000}
+  .overlay .panel{width:820px;max-width:95%;padding:14px;background:linear-gradient(180deg,#071a2a,#04202c);border-radius:8px;border:3px solid #092634;color:#e6eef6}
+  .log{height:220px;overflow:auto;background:#04131a;padding:8px;border-radius:6px;color:#9fb3c8;font-size:13px}
+  .sim-banner{font-size:13px;margin-bottom:8px;color:#fff;background:#061020;padding:8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center}
+  .sim-controls{display:flex;gap:8px}
+
+  /* interior popup */
+  .interior-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);z-index:1200}
+  .interior-panel{width:520px;max-width:94%;padding:12px;background:linear-gradient(180deg,#071827,#04242c);border-radius:8px;border:3px solid #0b3040;color:#e6eef6}
+  .interior-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px}
+  .interior-item{height:64px;border-radius:8px;background:#0d2633;border:1px solid rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;font-size:26px}
+
+  /* Responsive controls */
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .control-group {
+    flex: 1;
+    min-width: 140px;
+  }
+
+  /* Eliminamos la media query de columnas porque ya no la necesitamos */
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- SECTION 1: Controls & Palette -->
+  <div class="panel-section">
+    <h1>Habitat Creator — Pixel Simulator</h1>
+    <p class="small">Prototype for habitat layout and resilience testing (Moon / Mars). Formal UI for technical review.</p>
+    
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Target Environment</label>
+        <select id="destination" aria-label="Select environment">
+          <option value="Luna">Moon</option>
+          <option value="Marte">Mars</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Crew Size</label>
+        <select id="crew" aria-label="Crew size">
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Mission Duration (days)</label>
+        <select id="days" aria-label="Mission days">
+          <option value="90">90</option>
+          <option value="180">180</option>
+          <option value="365">365</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin: 12px 0;">
+      <label>Structure Type</label>
+      <select id="structure" aria-label="Structure type">
+        <option value="Inflable+Regolito">Inflatable + Regolith</option>
+        <option value="Impresion3D">3D Printed</option>
+        <option value="Rigido">Rigid</option>
+        <option value="Hibrido">Hybrid</option>
+      </select>
+    </div>
+
+    <p class="small">Module Palette — select a module, then click on a grid cell to place it. Right-click to remove.</p>
+    <div class="palette" id="palette" role="list"></div>
+    
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="eraseMode" class="ghost">Erase Mode (right-click)</button>
+      <button id="clearGrid" class="ghost">Clear Grid</button>
+      <button id="resetDesign" class="ghost">Reset Design</button>
+    </div>
+
+    <div style="margin-top:16px">
+      <label>Formal Rules & Notes</label>
+      <div style="font-size:11px;color:#b9d7ff;padding:10px;background:#03151f;border-radius:6px">
+        • Minimum habitable volume: <b>10 m³ per person</b> (missions >30 days).<br>
+        • Radiation target: <b>< 50 mSv / year</b> within habitat.<br>
+        • Private rooms: <b>3 m³ per person</b> (module "Personal Room").<br>
+        • Sanitation unit and Airlock are required for crew operations.
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: Grid + Sim Controls -->
+  <div class="panel-section">
+    <div class="canvas-wrap">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <div>
+          <strong>Top-down Design Canvas</strong>
+          <div style="font-size:11px;color:#9fb3c8">Select module → click cell to place. Right-click to remove. Click with no selection to inspect interior.</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div class="stat" style="padding:6px"><div>Required Volume</div><div id="requiredVol">0 m³</div></div>
+          <div class="stat" style="padding:6px"><div>Current Volume</div><div id="totalVol">0 m³</div></div>
+        </div>
+      </div>
+      <div class="grid" id="grid" aria-label="Design grid (10 by 10)"></div>
+      <div style="margin-top:16px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;width:100%">
+        <div style="flex:1;min-width:300px">
+          <div class="stat"><div>Habitable Volume / Person</div><div id="volPerPerson">0 m³/p</div></div>
+          <div style="height:6px"></div>
+          <div class="progress" aria-hidden="true"><i id="spaceBar"></i></div>
+        </div>
+        <div style="width:300px;min-width:280px">
+          <div class="stat"><div>Power (gen / draw)</div><div id="powerText">0 / 0 W</div></div>
+          <div style="height:6px"></div>
+          <div class="stat"><div>Shielding</div><div id="shieldText">0 mm H₂O</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;display:flex;gap:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:300px">
+        <label>Design Alerts</label>
+        <div id="alerts" style="min-height:60px;padding:10px;background:#041620;border-radius:6px;color:#f8cfcf"></div>
+      </div>
+      <div style="width:360px;min-width:280px">
+        <label>Environmental Tests</label>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <select id="simSelect" style="flex:1;padding:8px;border-radius:6px;background:#071b2a;border:1px solid rgba(255,255,255,0.03);color:#eaf6ff"></select>
+          <button id="runSim">Start Test</button>
+        </div>
+        <div style="height:8px"></div>
+        <div class="stat"><div>Last Test Result</div><div id="lastResult">-</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: Summary & Export -->
+  <div class="panel-section">
+    <label>Summary</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px">
+      <div class="stat"><div>Total Volume</div><div id="volTotal">0 m³</div></div>
+      <div class="stat"><div>Volume / person</div><div id="vpp">0</div></div>
+      <div class="stat"><div>Total Mass</div><div id="massTotal">0 kg</div></div>
+      <div class="stat"><div>Generation / Consumption</div><div id="powerTotal">0 W</div></div>
+      <div class="stat"><div>Shielding (mm H₂O)</div><div id="shieldTotal">0</div></div>
+    </div>
+
+    <label>Available Tests (filtered)</label>
+    <div id="simList" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 16px"></div>
+
+    <div class="stat"><div>Design Guidance</div><div id="advice">-</div></div>
+    <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap">
+      <button id="exportDesign" class="ghost">Export Design (JSON)</button>
+      <button id="importDesign" class="ghost">Import Design (JSON)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Simulation overlay (logs & result) -->
+<div class="overlay" id="overlay">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="simTitle">
+    <div class="sim-banner">
+      <div id="simTitle">Environmental Test</div>
+      <div class="sim-controls"><button id="closeOverlay">Close</button></div>
+    </div>
+    <div style="display:flex;gap:12px">
+      <div style="flex:1">
+        <div class="log" id="simLog">Initializing...</div>
+      </div>
+      <div style="width:320px">
+        <div class="stat"><div>Outcome</div><div id="simOutcome">-</div></div>
+        <div style="height:8px"></div>
+        <div class="stat"><div>Power After Test</div><div id="simPower">-</div></div>
+        <div class="stat"><div>Radiation Estimate</div><div id="simRad">-</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Interior popup -->
+<div class="interior-overlay" id="interiorOverlay">
+  <div class="interior-panel" role="dialog" aria-modal="true" aria-labelledby="interiorTitle">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="interiorTitle">Module Interior</h3>
+      <button onclick="closeInterior()">Close</button>
+    </div>
+    <p id="interiorSubtitle" style="color:#9fb3c8;margin-top:0;font-size:13px"></p>
+    <div class="interior-grid" id="interiorContent" aria-live="polite"></div>
+    <div style="height:8px"></div>
+    <div class="stat"><div>Module details</div><div id="interiorDetails">-</div></div>
+  </div>
+</div>
+
+<script>
+/* ============================
+   Data model (modules, rules, tests)
+   ============================ */
+/* Module definitions
+   id, name, volume m3, mass kg, power draw W, power gen W, shielding mm H2O, essential, icon, interior items
+*/
+const MODULES = [
+  {id:"DORM", name:"Dormitory Module", volume:12, mass:400, draw:50, gen:0, shield:150, essential:true, icon:"🛏️", interior:["Bed","Shelf"]},
+  {id:"ROOM", name:"Personal Room", volume:3, mass:180, draw:20, gen:0, shield:100, essential:true, icon:"🚪", interior:["Bed","Small Shelf"]},
+  {id:"BATH", name:"Sanitation Unit (Bathroom)", volume:6, mass:250, draw:80, gen:0, shield:80, essential:true, icon:"🚽", interior:["Shower","Sanitary Station","Toilet"]},
+  {id:"KITCH", name:"Galley / Food Prep", volume:8, mass:250, draw:100, gen:0, shield:20, essential:false, icon:"🍽️", interior:["Prep Table","Food Oven Unit","Water Dispenser"]},
+  {id:"LAB",  name:"Laboratory Module", volume:16, mass:600, draw:200, gen:0, shield:50, essential:false, icon:"🧪", interior:["Laptops","Tool Rack","Cable Harness"]},
+  {id:"GARD", name:"Greenhouse / Crop Bay", volume:10, mass:200, draw:150, gen:0, shield:20, essential:false, icon:"🌿", interior:["Plant Tables","Seed Packets","Watering Cans"]},
+  {id:"EXER", name:"Exercise Area", volume:10, mass:300, draw:100, gen:0, shield:20, essential:false, icon:"🏋️", interior:["Multi Gym Machine","Treadmill"]},
+  {id:"STOR", name:"Storage", volume:6, mass:200, draw:20, gen:0, shield:10, essential:false, icon:"📦", interior:["Supply Boxes","Crates"]},
+  {id:"AIR",  name:"Airlock / EVA Interface", volume:6, mass:300, draw:100, gen:0, shield:200, essential:true, icon:"🛬", interior:["Suit Rack","Sealing Mechanism"]},
+  {id:"SOLAR",name:"Solar Array", volume:0, mass:500, draw:0, gen:2000, shield:0, essential:false, icon:"🔋", interior:["Solar Cells"]},
+  {id:"REG",  name:"Regolith Shield", volume:0, mass:10000, draw:0, gen:0, shield:1500, essential:false, icon:"🪨", interior:["Regolith Layer"]}
+];
+const RULES = {
+  volume_per_person_min: 10,    // m3 per person (missions >30 days)
+  radiation_limit_per_year: 50, // mSv/year
+  base_radiation: { Luna:500, Marte:300 }, // illustrative baseline
+  recommended_dorms_formula: (crew)=> Math.ceil(crew/2)
+};
+const SIMULATIONS = [
+  {id:"LUN_SPE", name:"SPE Radiation Event (Moon)", dest:"Luna", power_reduction_pct:0, radiation_spike_mSv:1000, duration_h:6, notes:"Acute solar particle event"},
+  {id:"LUN_COLD", name:"Long Lunar Night (Thermal)", dest:"Luna", power_reduction_pct:0, radiation_spike_mSv:0, duration_h:336, notes:"Extended thermal load during lunar night"},
+  {id:"MAR_DUST", name:"Global Dust Storm (Mars)", dest:"Marte", power_reduction_pct:70, radiation_spike_mSv:0, duration_h:720, notes:"Severe dust opacity reduces solar generation"},
+  {id:"MAR_NIGHTDROP", name:"Night Temperature Drop (Mars)", dest:"Marte", power_reduction_pct:0, radiation_spike_mSv:150, duration_h:12, notes:"Rapid nocturnal temperature decrease increases thermal demand"}
+];
+/* ============================
+   Grid state & UI refs
+   ============================ */
+const GRID_W = 10, GRID_H = 10;
+let grid = [];
+for(let y=0;y<GRID_H;y++){
+  for(let x=0;x<GRID_W;x++){
+    grid.push({x,y,moduleId:null});
+  }
+}
+/* UI state */
+let state = {
+  destination: "Luna",
+  crew: 4,
+  days: 180,
+  structure: "Inflable+Regolito",
+  activeModuleId: null,
+  lastSimResult: null
+};
+/* DOM references */
+const paletteEl = document.getElementById('palette');
+const gridEl = document.getElementById('grid');
+const alertsEl = document.getElementById('alerts');
+const volTotalEl = document.getElementById('volTotal');
+const vppEl = document.getElementById('vpp');
+const massTotalEl = document.getElementById('massTotal');
+const powerTotalEl = document.getElementById('powerTotal');
+const shieldTotalEl = document.getElementById('shieldTotal');
+const totalVolEl = document.getElementById('totalVol');
+const requiredVolEl = document.getElementById('requiredVol');
+const volPerPersonEl = document.getElementById('volPerPerson');
+const spaceBar = document.getElementById('spaceBar');
+const powerText = document.getElementById('powerText');
+const shieldText = document.getElementById('shieldText');
+const suggestDorms = document.getElementById('advice');
+const simSelect = document.getElementById('simSelect');
+const simList = document.getElementById('simList');
+const runSimBtn = document.getElementById('runSim');
+const lastResultEl = document.getElementById('lastResult');
+const overlay = document.getElementById('overlay');
+const simLog = document.getElementById('simLog');
+const simTitle = document.getElementById('simTitle');
+const simOutcome = document.getElementById('simOutcome');
+const simPower = document.getElementById('simPower');
+const simRad = document.getElementById('simRad');
+const closeOverlay = document.getElementById('closeOverlay');
+const interiorOverlay = document.getElementById('interiorOverlay');
+const interiorTitle = document.getElementById('interiorTitle');
+const interiorSubtitle = document.getElementById('interiorSubtitle');
+const interiorContent = document.getElementById('interiorContent');
+const interiorDetails = document.getElementById('interiorDetails');
+/* ============================
+   Utilities & calculations
+   ============================ */
+function findModule(id){ return MODULES.find(m=>m.id===id) || null; }
+function calcTotals(){
+  let totalVol=0, totalMass=0, totalDraw=0, totalGen=0, totalShield=0;
+  grid.forEach(c=>{
+    if(c.moduleId){
+      const m = findModule(c.moduleId);
+      if(m){
+        totalVol += m.volume;
+        totalMass += m.mass;
+        totalDraw += m.draw;
+        totalGen += m.gen;
+        totalShield += m.shield;
+      }
+    }
+  });
+  return {totalVol, totalMass, totalDraw, totalGen, totalShield};
+}
+function updateUI(){
+  // reflect selectors
+  document.getElementById('destination').value = state.destination;
+  document.getElementById('crew').value = state.crew;
+  document.getElementById('days').value = state.days;
+  document.getElementById('structure').value = state.structure;
+  const totals = calcTotals();
+  const requiredVol = state.crew * RULES.volume_per_person_min;
+  const volPerPerson = state.crew ? (totals.totalVol / state.crew) : 0;
+  const spacePct = requiredVol>0 ? Math.min(100, Math.round((totals.totalVol/requiredVol)*100)) : 0;
+  totalVolEl.textContent = Math.round(totals.totalVol) + " m³";
+  volTotalEl.textContent = Math.round(totals.totalVol) + " m³";
+  vppEl.textContent = volPerPerson.toFixed(1) + " m³/p";
+  massTotalEl.textContent = Math.round(totals.totalMass) + " kg";
+  powerTotalEl.textContent = Math.round(totals.totalGen) + " / " + Math.round(totals.totalDraw) + " W";
+  shieldTotalEl.textContent = Math.round(totals.totalShield) + " mm H₂O";
+  requiredVolEl.textContent = requiredVol;
+  volPerPersonEl.textContent = volPerPerson.toFixed(1) + " m³/p";
+  spaceBar.style.width = spacePct + "%";
+  powerText.textContent = Math.round(totals.totalGen) + " / " + Math.round(totals.totalDraw) + " W";
+  shieldText.textContent = Math.round(totals.totalShield) + " mm H₂O";
+  // Warnings (formal)
+  const warnings = [];
+  if(volPerPerson < RULES.volume_per_person_min){
+    warnings.push(`Insufficient volume per person (${volPerPerson.toFixed(1)} m³ < ${RULES.volume_per_person_min} m³).`);
+  }
+  if(!grid.some(c=>c.moduleId==="AIR")){
+    warnings.push("Alert: Airlock module is missing. Required for EVA and contamination control.");
+  }
+  if(!grid.some(c=>c.moduleId==="BATH")){
+    warnings.push("Alert: Sanitation unit (bathroom) is missing. Essential for crew hygiene.");
+  }
+  const personalRooms = grid.filter(c=>c.moduleId==="ROOM").length;
+  if(personalRooms < state.crew){
+    warnings.push(`Alert: Number of personal rooms (${personalRooms}) is less than crew size (${state.crew}).`);
+  }
+  const storageCount = grid.filter(c=>c.moduleId==="STOR").length;
+  if(storageCount < 1){
+    warnings.push("Warning: No dedicated storage module. Recommend provisioning storage capacity.");
+  }
+  if(totals.totalGen < totals.totalDraw){
+    warnings.push("Warning: Electrical generation is insufficient relative to consumption.");
+  }
+  if(warnings.length){
+    alertsEl.innerHTML = "<div style='color:#ffdede'><strong>Design Warnings:</strong><ul style='margin:6px 0 0 16px;padding:0;'>" +
+      warnings.map(w => `<li>${w}</li>`).join('') + "</ul></div>";
+  } else {
+    alertsEl.innerHTML = "<div style='color:#bfe7c9'><strong>Design Status:</strong> Preliminary requirements satisfied.</div>";
+  }
+  // Guidance text (concise)
+  const guidance = warnings.length ? ("Recommendations: " + warnings.join(" ")) : "Recommendation: Consider additional shielding or power redundancy to improve resilience.";
+  suggestDorms.textContent = guidance;
+  // last test result
+  lastResultEl.textContent = state.lastSimResult ? state.lastSimResult : "-";
+  // refresh sims list
+  populateSimList();
+  populateSimSelect();
+}
+/* ============================
+   Rendering (palette & grid)
+   ============================ */
+function renderPalette(){
+  paletteEl.innerHTML = "";
+  MODULES.forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'module-tile';
+    div.setAttribute('role','listitem');
+    div.innerHTML = `<div class="module-sprite" aria-hidden="true">${m.icon}</div>
+      <div class="module-meta"><b>${m.name}</b><div style="color:#9fb3c8">${m.volume} m³ · ${m.mass} kg</div></div>`;
+    div.onclick = ()=>{
+      // toggle selection
+      state.activeModuleId = (state.activeModuleId === m.id) ? null : m.id;
+      document.querySelectorAll('.module-tile').forEach(t=>t.classList.remove('selected'));
+      if(state.activeModuleId === m.id) div.classList.add('selected');
+    };
+    paletteEl.appendChild(div);
+  });
+}
+function makeCellElement(cell){
+  const el = document.createElement('div');
+  el.className = 'cell' + (cell.moduleId ? '' : ' empty');
+  el.dataset.x = cell.x;
+  el.dataset.y = cell.y;
+  el.title = `x:${cell.x+1}, y:${cell.y+1}`;
+  const inner = document.createElement('div');
+  inner.className = 'sprite';
+  if(cell.moduleId){
+    const m = findModule(cell.moduleId);
+    inner.textContent = m ? m.icon : '❓';
+  } else inner.textContent = '';
+  el.appendChild(inner);
+  // left-click: place if selected; otherwise open interior view
+  el.addEventListener('click', (ev)=>{
+    ev.preventDefault();
+    if(state.activeModuleId){
+      cell.moduleId = state.activeModuleId;
+      state.activeModuleId = null;
+      document.querySelectorAll('.module-tile').forEach(t=>t.classList.remove('selected'));
+      renderGrid(); updateUI();
+    } else {
+      if(cell.moduleId) showInterior(cell.moduleId);
+    }
+  });
+  // right-click to erase
+  el.addEventListener('contextmenu', (ev)=>{
+    ev.preventDefault();
+    cell.moduleId = null;
+    renderGrid(); updateUI();
+  });
+  return el;
+}
+function renderGrid(){
+  gridEl.innerHTML = "";
+  grid.forEach((c, idx)=>{
+    const el = makeCellElement(c);
+    // mark damaged if last sim failed
+    if(state.lastSimResult && state.lastSimResult.includes("FAIL") && c.moduleId){
+      el.classList.add('damaged');
+    }
+    gridEl.appendChild(el);
+  });
+}
+/* ============================
+   Interior popup (modal)
+   ============================ */
+function showInterior(moduleId){
+  const mod = findModule(moduleId);
+  interiorTitle.textContent = `${mod.name} — Interior View`;
+  interiorSubtitle.textContent = `Module volume: ${mod.volume} m³ · Mass: ${mod.mass} kg · Power draw: ${mod.draw} W · Shield: ${mod.shield} mm H₂O`;
+  interiorContent.innerHTML = '';
+  mod.interior.forEach(item=>{
+    const d = document.createElement('div');
+    d.className = 'interior-item';
+    d.textContent = iconForInterior(item);
+    d.title = item;
+    interiorContent.appendChild(d);
+  });
+  interiorDetails.textContent = `Elements: ${mod.interior.join(', ')}`;
+  interiorOverlay.style.display = 'flex';
+}
+function closeInterior(){ interiorOverlay.style.display = 'none'; }
+// small helper to pick a representative emoji for interior items (pixel-ish)
+function iconForInterior(name){
+  const map = {
+    "Bed":"🛏️", "Shelf":"📚", "Small Shelf":"🗄️",
+    "Shower":"🚿", "Sanitary Station":"🧴", "Toilet":"🚽",
+    "Prep Table":"🍽️", "Food Oven Unit":"🍲", "Water Dispenser":"💧",
+    "Laptops":"💻", "Tool Rack":"🧰", "Cable Harness":"🔌",
+    "Plant Tables":"🪴", "Seed Packets":"🌱", "Watering Cans":"💧",
+    "Multi Gym Machine":"🏋️", "Treadmill":"🏃", "Supply Boxes":"📦",
+    "Suit Rack":"🧥", "Sealing Mechanism":"🔒", "Solar Cells":"☀️", "Regolith Layer":"🪨"
+  };
+  return map[name] || "🔲";
+}
+/* ============================
+   Simulations (environmental tests)
+   ============================ */
+/*
+Simplified model:
+- totals.totalGen, totals.totalDraw from modules
+- final_power_w = totalGen * (1 - reduction_pct/100) - totalDraw
+- shieldEffect = totalShield_mmwe * 0.05 (mSv reduction approximation)
+- final_radiation_mSv = base_radiation * (days/365) - shieldEffect + spike
+- PASS condition: final_power_w >= 0 and final_radiation_mSv <= radiation_limit_per_year
+*/
+function populateSimSelect(){
+  simSelect.innerHTML = "";
+  const sims = SIMULATIONS.filter(s => s.dest === state.destination);
+  sims.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = s.name;
+    simSelect.appendChild(opt);
+  });
+}
+function populateSimList(){
+  simList.innerHTML = "";
+  SIMULATIONS.filter(s => s.dest === state.destination).forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'stat';
+    d.style.cursor = 'pointer';
+    d.innerHTML = `<div style="font-size:12px">${s.name}</div><div style="font-size:11px;color:#b7dfff">${s.duration_h} h</div>`;
+    d.onclick = ()=> { simSelect.value = s.id; };
+    simList.appendChild(d);
+  });
+}
+function runSimulation(simId){
+  const sim = SIMULATIONS.find(s => s.id === simId);
+  if(!sim) return;
+  const totals = calcTotals();
+  // compute final power
+  const final_power = Math.round( (totals.totalGen * (1 - sim.power_reduction_pct/100)) - totals.totalDraw );
+  // shield effect approximation (mSv)
+  const shieldEffect = totals.totalShield * 0.05;
+  const baseRad = RULES.base_radiation[state.destination] || 300;
+  const final_rad = Math.round( (baseRad * (state.days/365)) - shieldEffect + sim.radiation_spike_mSv );
+  const pass = (final_power >= 0) && (final_rad <= RULES.radiation_limit_per_year);
+  const resultText = pass ? "PASS: habitat withstands the test." : "FAIL: habitat does not withstand the test.";
+  state.lastSimResult = `${sim.id} - ${resultText} (power=${final_power} W, rad=${final_rad} mSv)`;
+  // populate overlay and logs
+  simTitle.textContent = `${sim.name} — ${state.destination}`;
+  simLog.innerHTML = "";
+  overlay.style.display = 'flex';
+  simOutcome.textContent = resultText;
+  simPower.textContent = `${final_power} W`;
+  simRad.textContent = `${final_rad} mSv`;
+  // step-by-step log with small visuals
+  const steps = [];
+  steps.push(`Test initiated: ${sim.notes}`);
+  steps.push(`Totals — Generation: ${totals.totalGen} W, Consumption: ${totals.totalDraw} W, Shielding: ${totals.totalShield} mm H₂O`);
+  steps.push(`Applying power reduction: ${sim.power_reduction_pct}%`);
+  steps.push(`Estimated final power: ${final_power} W`);
+  steps.push(`Baseline radiation (${state.destination}): ${baseRad} mSv/year adjusted to ${state.days} days`);
+  steps.push(`Estimated shielding effect: -${Math.round(shieldEffect)} mSv`);
+  if(sim.radiation_spike_mSv > 0) steps.push(`Radiation spike: +${sim.radiation_spike_mSv} mSv`);
+  steps.push(`Estimated final radiation: ${final_rad} mSv`);
+  steps.push(resultText);
+  // progressive display and visuals
+  simLog.innerHTML = "";
+  let i = 0;
+  const interval = setInterval(()=>{
+    if(i < steps.length){
+      simLog.innerHTML += `<div>• ${steps[i]}</div>`;
+      simLog.scrollTop = simLog.scrollHeight;
+      // Visual cue: dim solar arrays when power reduction applies
+      if(steps[i].includes('power reduction')){
+        grid.forEach((c, idx)=>{
+          if(c.moduleId === "SOLAR"){
+            const d = gridEl.children[idx];
+            if(d){ d.style.filter = 'brightness(0.4)'; setTimeout(()=>{ if(d) d.style.filter=''; }, 600); }
+          }
+        });
+      }
+      i++;
+    } else {
+      clearInterval(interval);
+      // on failure, mark perimeter modules as damaged visually
+      if(!pass){
+        const damagedIndices = grid.map((c, idx)=>({c,idx})).filter(obj=>{
+          const x = obj.c.x, y = obj.c.y;
+          return (x === 0 || y === 0 || x === GRID_W-1 || y === GRID_H-1) && obj.c.moduleId;
+        }).map(o => o.idx);
+        damagedIndices.forEach(idx => {
+          const el = gridEl.children[idx];
+          if(el) el.classList.add('damaged');
+        });
+        simLog.innerHTML += `<div style="color:#ffb3b3"><strong>Damage report:</strong> External modules sustained damage. Recommend additional regolith shielding or relocation of solar arrays.</div>`;
+      } else {
+        simLog.innerHTML += `<div style="color:#bfffc9"><strong>Result:</strong> The design met the parameters for this test.</div>`;
+      }
+      // update UI with final result
+      updateUI();
+    }
+  }, 450);
+}
+/* ============================
+   Export / Import, toolbar actions
+   ============================ */
+function exportDesign(){
+  const payload = { state, grid };
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload));
+  const a = document.createElement('a');
+  a.href = dataStr;
+  a.download = 'habitat_design.json';
+  a.click();
+}
+function importDesign(){
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = (ev)=>{
+    const file = ev.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const obj = JSON.parse(reader.result);
+        if(obj.state) state = obj.state;
+        if(obj.grid) grid = obj.grid;
+        renderGrid();
+        updateUI();
+      }catch(e){
+        alert("Import error: invalid file.");
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+/* ============================
+   Event wiring & initialization
+   ============================ */
+document.addEventListener('DOMContentLoaded', ()=>{
+  // render palette and grid
+  renderPalette();
+  renderGrid();
+  // populate simulation lists
+  populateSimSelect();
+  populateSimList();
+  // initial UI
+  updateUI();
+});
+// control bindings
+document.getElementById('destination').addEventListener('change', (e)=>{ state.destination = e.target.value; populateSimSelect(); populateSimList(); updateUI(); });
+document.getElementById('crew').addEventListener('change', (e)=>{ state.crew = parseInt(e.target.value); updateUI(); });
+document.getElementById('days').addEventListener('change', (e)=>{ state.days = parseInt(e.target.value); updateUI(); });
+document.getElementById('structure').addEventListener('change', (e)=>{ state.structure = e.target.value; updateUI(); });
+runSimBtn.addEventListener('click', ()=>{
+  const sid = simSelect.value;
+  if(!sid){ alert("Please select a test."); return; }
+  runSimulation(sid);
+});
+closeOverlay.addEventListener('click', ()=>{ overlay.style.display = 'none'; renderGrid(); updateUI(); });
+document.getElementById('eraseMode').addEventListener('click', ()=>{ alert("Erase instruction: right-click on a grid cell to remove its module."); });
+document.getElementById('clearGrid').addEventListener('click', ()=>{ if(confirm("Clear entire grid?")){ grid.forEach(c=>c.moduleId=null); renderGrid(); updateUI(); }});
+document.getElementById('resetDesign').addEventListener('click', ()=>{ if(confirm("Reset design to empty grid?")){ grid.forEach(c=>c.moduleId=null); state.activeModuleId=null; document.querySelectorAll('.module-tile').forEach(t=>t.classList.remove('selected')); renderGrid(); updateUI(); }});
+document.getElementById('exportDesign').addEventListener('click', exportDesign);
+document.getElementById('importDesign').addEventListener('click', importDesign);
+// interior overlay close
+function closeInterior(){ interiorOverlay.style.display = 'none'; }
+window.closeInterior = closeInterior;
+// small keyboard shortcuts (optional)
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape'){
+    if(overlay.style.display === 'flex') overlay.style.display = 'none';
+    if(interiorOverlay.style.display === 'flex') interiorOverlay.style.display = 'none';
+  }
+});
+</script>
+</body>
+</html>
